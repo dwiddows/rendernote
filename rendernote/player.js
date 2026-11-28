@@ -4,6 +4,7 @@
 //   midi.tempos [[beat, bpm]], midi.meter [numerator, denominator], midi.key [sharps (flats < 0), minor 0/1]
 //   sounds {program: [{lo, hi, root, tune, rate, loop, format, audio}]}
 //   files {filename: base64}, views [names], version
+//   languages [[code, label]] for the words, if more than one; fileLanguage {filename: code}
 
 const D = JSON.parse(document.getElementById("rn-data").textContent);
 const tracks = D.midi.tracks;
@@ -16,11 +17,12 @@ const $ = id => document.getElementById(id);
 // ------------------------------------------------------------ settings
 // Defaults, then this browser's last settings, then anything in the link.
 const KEY = "rendernote:" + D.title;
-const S = { view: "Score", tempo: 100, swing: "off", lines: "off", click: "off", clickVol: 70, countIn: 1, loop: false,
+const LANGS = D.languages || [];
+const S = { view: "Score", lang: LANGS.length ? LANGS[0][0] : "", tempo: 100, swing: "off", lines: "off", click: "off", clickVol: 70, countIn: 1, loop: false,
             loopFrom: 1, loopTo: Math.max(1, Math.ceil(lastBeat / BAR)),
             vol: {}, mute: {}, solo: {} };
 try { Object.assign(S, JSON.parse(localStorage.getItem(KEY) || "{}")); } catch (e) {}
-const LINK = { view: "view", tempo: "tempo", swing: "swing", lines: "lines", click: "click", clickVol: "clickvol", countIn: "countin" };
+const LINK = { view: "view", lang: "lang", tempo: "tempo", swing: "swing", lines: "lines", click: "click", clickVol: "clickvol", countIn: "countin" };
 for (const [k, v] of new URLSearchParams(location.hash.slice(1))) {
   const name = Object.keys(LINK).find(n => LINK[n] === k);
   if (name) S[name] = typeof S[name] === "number" ? Number(v) : v;
@@ -29,11 +31,12 @@ for (const [k, v] of new URLSearchParams(location.hash.slice(1))) {
   if (k === "solo") v.split(",").forEach(p => S.solo[p] = true);
 }
 if (!D.views.includes(S.view)) S.view = "Score";
+if (!LANGS.some(([c]) => c === S.lang)) S.lang = LANGS.length ? LANGS[0][0] : "";
 
 function save() {
   try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {}
   const p = new URLSearchParams();
-  for (const [name, k] of Object.entries(LINK)) p.set(k, S[name]);
+  for (const [name, k] of Object.entries(LINK)) if (name !== "lang" || LANGS.length) p.set(k, S[name]);
   if (S.loop) p.set("loop", `${S.loopFrom}-${S.loopTo}`);
   const muted = D.parts.filter(n => S.mute[n]), soloed = D.parts.filter(n => S.solo[n]);
   if (muted.length) p.set("mute", muted.join(","));
@@ -223,15 +226,16 @@ function stop() {
 
 // ------------------------------------------------------------ the score on screen
 // Each view is engraved three times: an A4-width page, a 100 mm page for phones,
-// and the whole piece on one line for the moving view.
+// and the whole piece on one line for the moving view; and again for each language of the words.
 const NARROW = 700;   // px: below this the phone engraving is shown
 const moving = () => S.lines === "on";
 const pageLayout = () => innerWidth < NARROW ? "narrow" : "wide";
 const layout = () => moving() ? "line" : pageLayout();
 const views = {};
-const current = () => views[S.view + "/" + layout()];
+const viewKey = (name, lay) => name + "/" + lay + "/" + S.lang;
+const current = () => views[viewKey(S.view, layout())];
 document.querySelectorAll(".view").forEach(v => {
-  views[v.dataset.view + "/" + v.dataset.layout] = {
+  views[v.dataset.view + "/" + v.dataset.layout + "/" + v.dataset.lang] = {
     el: v, svg: v.querySelector("svg"),
     notes: [...v.querySelectorAll(".rn-note")].map(el => ({ el, s: +el.dataset.start, e: +el.dataset.end })),
   };
@@ -239,11 +243,13 @@ document.querySelectorAll(".view").forEach(v => {
 
 function showView(name) {
   S.view = name;
-  for (const [n, v] of Object.entries(views)) v.el.hidden = n !== name + "/" + layout();
+  for (const [n, v] of Object.entries(views)) v.el.hidden = n !== viewKey(name, layout());
   document.body.classList.toggle("moving", moving());
   $("stage").hidden = !moving();
   if (moving()) fitLine(current());
   document.querySelectorAll("#tabs button").forEach(b => b.setAttribute("aria-pressed", b.dataset.view === name));
+  document.querySelectorAll("#langs button").forEach(b => b.setAttribute("aria-pressed", b.dataset.lang === S.lang));
+  listFiles();
   save();
 }
 
@@ -276,7 +282,7 @@ function fitLine(v) {
     v.svg.setAttribute("viewBox", `${bb.x - 1} ${bb.y - 1} ${bb.width + 2} ${bb.height + 2}`);
     v.cropped = true;
   }
-  const vb = v.svg.viewBox.baseVal, page = views["Score/" + pageLayout()].svg.viewBox.baseVal;
+  const vb = v.svg.viewBox.baseVal, page = views[viewKey("Score", pageLayout())].svg.viewBox.baseVal;
   const room = innerHeight - document.querySelector("header").getBoundingClientRect().height - 24;
   const scale = Math.min((Math.min(innerWidth, 1100) - 16) / page.width, room / 2 / vb.height);
   v.svg.style.width = vb.width * scale + "px";
@@ -413,6 +419,26 @@ function frame() {
 }
 
 // ------------------------------------------------------------ controls
+// Downloads: the files for the words shown, and those with no words (the MIDI).
+function listFiles() {
+  const fileLang = D.fileLanguage || {};
+  $("files").replaceChildren();
+  Object.keys(D.files).filter(name => !fileLang[name] || fileLang[name] === S.lang).forEach((name, i) => {
+    const a = document.createElement("a");
+    a.textContent = name; a.href = "#"; a.download = name;
+    a.onclick = e => {
+      e.preventDefault();
+      const type = name.endsWith(".pdf") ? "application/pdf" : "audio/midi";
+      const url = URL.createObjectURL(new Blob([decodeBase64(D.files[name])], { type }));
+      const link = document.createElement("a");
+      link.href = url; link.download = name; link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 10000);
+    };
+    if (i) $("files").append(" · ");
+    $("files").append(a);
+  });
+}
+
 function setup() {
   for (const name of D.views) {
     const b = document.createElement("button");
@@ -420,6 +446,13 @@ function setup() {
     b.dataset.view = name;
     b.onclick = () => showView(name);
     $("tabs").append(b);
+  }
+  // a switch for the language of the words, when there's more than one
+  for (const [code, label] of LANGS.length > 1 ? LANGS : []) {
+    const b = document.createElement("button");
+    b.textContent = label; b.dataset.lang = code; b.lang = code;
+    b.onclick = () => { S.lang = code; showView(S.view); };
+    $("langs").append(b);
   }
   $("play").onclick = () => play ? stop() : playFrom(S.loop ? (S.loopFrom - 1) * BAR : 0);
   $("from-top").onclick = () => playFrom(0);
@@ -468,20 +501,6 @@ function setup() {
   $("loop-from").onchange = e => { S.loopFrom = Math.max(1, +e.target.value); save(); restart(); };
   $("loop-to").onchange = e => { S.loopTo = Math.max(S.loopFrom, +e.target.value); save(); restart(); };
 
-  Object.keys(D.files).forEach((name, i) => {
-    const a = document.createElement("a");
-    a.textContent = name; a.href = "#"; a.download = name;
-    a.onclick = e => {
-      e.preventDefault();
-      const type = name.endsWith(".pdf") ? "application/pdf" : "audio/midi";
-      const url = URL.createObjectURL(new Blob([decodeBase64(D.files[name])], { type }));
-      const link = document.createElement("a");
-      link.href = url; link.download = name; link.click();
-      setTimeout(() => URL.revokeObjectURL(url), 10000);
-    };
-    if (i) $("files").append(" · ");
-    $("files").append(a);
-  });
   $("version").textContent = D.version;
   showView(S.view);
   let wasLayout = layout();

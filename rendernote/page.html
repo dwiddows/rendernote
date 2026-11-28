@@ -15,6 +15,8 @@
   button, select, input { font: inherit; }
   button { padding: .4rem .85rem; border-radius: .45rem; border: 1px solid #b9b6ad; background: white; color: var(--ink); }
   button.primary { background: var(--accent); border-color: var(--accent); color: white; min-width: 5.5rem; }
+  #langs:not(:empty) { margin-left: auto; }
+  #langs button { padding: .25rem .6rem; font-size: .9rem; }
   .tabs button[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: white; }
   #where { color: var(--muted); font-variant-numeric: tabular-nums; min-width: 7rem; }
   details > summary { cursor: pointer; color: var(--muted); }
@@ -47,6 +49,7 @@
   <div class="row">
     <h1>{{TITLE}}</h1>
     <div class="row tabs" id="tabs"></div>
+    <div class="row tabs" id="langs" aria-label="Language of the words"></div>
   </div>
   <div class="row">
     <button class="primary" id="play">Play</button>
@@ -95,7 +98,15 @@
 </footer>
 <script id="rn-data" type="application/json">{{DATA}}</script>
 <script>
+(async () => {
+  // The score drawings are stored gzipped to keep the page small: unpack them before the player starts.
+  await Promise.all([...document.querySelectorAll(".view[data-svg]")].map(async v => {
+    const bytes = Uint8Array.from(atob(v.dataset.svg), c => c.charCodeAt(0));
+    v.innerHTML = await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"))).text();
+    v.removeAttribute("data-svg");
+  }));
 {{PLAYER}}
+})();
 </script>
 </body>
 </html>

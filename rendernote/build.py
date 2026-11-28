@@ -2,11 +2,13 @@
 
 LilyPond runs once per view: the full score and each part as SVG (every note
 head tagged with its part and timing), as pages and as one long line for the
-moving view; each part as a PDF, the full score as a PDF, and the MIDI with repeats played out. The page, its player, the notes
+moving view; each part as a PDF, the full score as a PDF, all of it once for each
+language the score's words are in, and the MIDI with repeats played out. The page, its player, the notes
 from the MIDI, the SVGs, the PDFs and the instrument samples all go into
-<Title>.html next to the score.
+<Title>.html next to the score, the SVGs gzipped.
 """
-import base64, datetime, html, json, os, re, shutil, struct, subprocess, sys, tempfile, urllib.request
+import base64, datetime, gzip, html, json, os, re, shutil, struct, subprocess, sys, tempfile, urllib.request
+from concurrent.futures import ThreadPoolExecutor
 
 from .soundfont import SoundFont
 
@@ -30,7 +32,7 @@ def lilypond():
         sys.exit("Rendernote needs LilyPond: pip install lilypond")
 
 
-def engrave(score, work, name, focus=None, mode="none", backend=None, narrow=False, line=False):
+def engrave(score, work, name, focus=None, mode="none", backend=None, narrow=False, line=False, drop=()):
     """Run LilyPond on the score with rendernote.ily; returns the output base path."""
     wrapper = os.path.join(work, name + ".ly")
     with open(wrapper, "w") as f:
@@ -38,6 +40,7 @@ def engrave(score, work, name, focus=None, mode="none", backend=None, narrow=Fal
         f.write("#(define-public rendernote-mode '%s)\n" % mode)
         f.write("#(define-public rendernote-narrow %s)\n" % ("#t" if narrow else "#f"))
         f.write("#(define-public rendernote-line %s)\n" % ("#t" if line else "#f"))
+        f.write("#(define-public rendernote-drop '(%s))\n" % " ".join(drop))
         f.write('\\include "%s"\n' % os.path.join(HERE, "rendernote.ily"))
         f.write('\\include "%s"\n' % os.path.abspath(score))
     cmd = [lilypond(), "-s", "-dno-point-and-click", "-I", os.path.dirname(os.path.abspath(score)), "-o", os.path.join(work, name)]
@@ -143,6 +146,20 @@ def title_of(score):
     return m.group(1) if m else os.path.splitext(os.path.basename(score))[0]
 
 
+def languages(score):
+    """The score's languages for its words, as [(code, label)], the first shown first.
+
+    A score with words in more than one language marks each language's lyrics with
+    \\tag #'code and names them in one line: rendernoteLanguages = "en:English de:Deutsch".
+    Each language is engraved separately, and the page gets a switch between them.
+    A score without the line has one language: [(None, None)].
+    """
+    m = re.search(r'^\s*rendernoteLanguages\s*=\s*"([^"]*)"', open(score).read(), re.M)
+    if not m:
+        return [(None, None)]
+    return [tuple(item.split(":", 1)) if ":" in item else (item, item) for item in m.group(1).split()]
+
+
 def file_name(text):
     """A title as a file name with no spaces: "Scarborough Fair" -> "Scarborough-Fair"."""
     return re.sub(r"[^\w.]+", "-", text).strip("-")
@@ -179,38 +196,55 @@ def build(score, out=None, files=False):
     title = title_of(score)
     base = file_name(title)
     out = out or os.path.join(os.path.dirname(score), base + ".html")
+    langs = languages(score)
     with tempfile.TemporaryDirectory() as work:
-        full = engrave(score, work, "score", backend="svg")
+        full = engrave(score, work, "score", backend="svg", drop=[c for c, _ in langs[1:]])
         svg = open(full + ".svg").read()
         # parts in score order, which is also the order of the MIDI tracks
         order = dict(re.findall(r'data-part="([^"]*)" data-order="(\d+)"', svg))
         parts = sorted(order, key=lambda p: int(order[p]))
-        views = {("Score", "wide"): clean_svg(svg),
-                 ("Score", "narrow"): clean_svg(open(engrave(score, work, "score-narrow", backend="svg", narrow=True) + ".svg").read()),
-                 ("Score", "line"): clean_svg(open(engrave(score, work, "score-line", backend="svg", line=True) + ".svg").read())}
-        pdfs = {f"{base}.pdf": b64(engrave(score, work, "print") + ".pdf")}
-        for i, part in enumerate(parts):
-            for layout in ("wide", "narrow"):
-                views[(part, layout)] = clean_svg(open(engrave(score, work, f"view{i}-{layout}", part, "shrink", "svg",
-                                                               narrow=layout == "narrow") + ".svg").read())
-            views[(part, "line")] = clean_svg(open(engrave(score, work, f"view{i}-line", part, "shrink", "svg", line=True) + ".svg").read())
-            pdfs[f"{base}-{file_name(part)}.pdf"] = b64(engrave(score, work, f"part{i}", part, "remove") + ".pdf")
+        # every engraving for every language, run side by side: {key: (name, engrave options)}
+        jobs, lang_of = {}, {}
+        for n, (code, _) in enumerate(langs):
+            drop = [c for c, _ in langs if c != code]
+            tag = f"-{code}" if n else ""          # file names: the first language plain, the others marked
+            sfx = f"-{code}" if code else ""
+            for layout in ("wide", "narrow", "line"):
+                jobs[("view", "Score", layout, code)] = (f"score-{layout}{sfx}", dict(backend="svg", narrow=layout == "narrow", line=layout == "line", drop=drop))
+                for i, part in enumerate(parts):
+                    jobs[("view", part, layout, code)] = (f"view{i}-{layout}{sfx}", dict(focus=part, mode="shrink", backend="svg",
+                                                                                     narrow=layout == "narrow", line=layout == "line", drop=drop))
+            jobs[("pdf", f"{base}{tag}.pdf", code)] = (f"print{sfx}", dict(drop=drop))
+            for i, part in enumerate(parts):
+                jobs[("pdf", f"{base}-{file_name(part)}{tag}.pdf", code)] = (f"part{i}{sfx}", dict(focus=part, mode="remove", drop=drop))
+        with ThreadPoolExecutor(os.cpu_count() or 2) as pool:
+            done = {k: pool.submit(engrave, score, work, name, **opts) for k, (name, opts) in jobs.items()}
+        views, pdfs = {}, {}
+        for k, f in done.items():
+            if k[0] == "view":
+                views[k[1:]] = clean_svg(open(f.result() + ".svg").read())
+            else:
+                pdfs[k[1]] = b64(f.result() + ".pdf")
+                if len(langs) > 1: lang_of[k[1]] = k[2]
         midi_path = engrave(score, work, "midi", mode="midi") + ".midi"
         midi = read_midi(midi_path)
         # tracks come in staff order; name them after the parts
         for i, t in enumerate(midi["tracks"]):
             t["name"] = parts[i] if i < len(parts) else t["name"] or f"Part {i + 1}"
         sounds = samples([t["program"] for t in midi["tracks"]])
-        data = {"title": title, "parts": [t["name"] for t in midi["tracks"]], "views": list(dict.fromkeys(v for v, _ in views)),
+        data = {"title": title, "parts": [t["name"] for t in midi["tracks"]], "views": list(dict.fromkeys(v for v, _, _ in views)),
                 "midi": midi, "sounds": {str(k): v for k, v in sounds.items()},
                 "files": {name: data for name, data in pdfs.items()} | {f"{base}.mid": b64(midi_path)},
+                "languages": [list(l) for l in langs if l[0]], "fileLanguage": lang_of,
                 "version": version_line(score), "build": datetime.datetime.now().isoformat(timespec="seconds")}
         if files:
             for name, content in data["files"].items():
                 open(os.path.join(os.path.dirname(out), name), "wb").write(base64.b64decode(content))
     page = open(os.path.join(HERE, "page.html")).read()
-    svgs = "\n".join(f'<div class="view" data-view="{html.escape(name)}" data-layout="{layout}" hidden>{s}</div>'
-                     for (name, layout), s in views.items())
+    # the score drawings go in gzipped, a fraction of their size; the page unpacks them when it opens
+    svgs = "\n".join(f'<div class="view" data-view="{html.escape(name)}" data-layout="{layout}" data-lang="{code or ""}" hidden '
+                     f'data-svg="{base64.b64encode(gzip.compress(s.encode(), 9, mtime=0)).decode()}"></div>'
+                     for (name, layout, code), s in views.items())
     # who made what, then the MIT licence that RenderNote and MuseScore General share
     mit = licence().split("\n\n", 2)[2]
     licences = "\n".join(["Code: RenderNote \u00a9 2026 Dominic Widdows."] + ([SOUND_NOTICE] if sounds else [])

@@ -4,6 +4,7 @@
 %%   rendernote-focus  the part a view is for, or #f for the full score
 %%   rendernote-narrow #t for the phone-width engraving of a view
 %%   rendernote-line   #t for the whole piece on one line, for the moving view
+%%   rendernote-drop   the tags of the other languages, whose words are left out
 %%   rendernote-mode   'shrink  other parts drawn smaller (the page)
 %%                     'remove  other parts left out (a part's PDF)
 %%                     'midi    no engraving; MIDI with repeats played out
@@ -101,3 +102,19 @@ rnFocus =
                   oddHeaderMarkup = \\markup \\null  evenHeaderMarkup = \\markup \\null
                   oddFooterMarkup = \\markup \\null  evenFooterMarkup = \\markup \\null
                   top-margin = 2\\mm  bottom-margin = 2\\mm }"))
+
+%% Words in several languages: leave out the music tagged with the other
+%% languages, so this engraving has one language's words.
+#(define (rn-tagged-with-any? m tags)
+   (any (lambda (t) (memq t (ly:music-property m 'tags))) tags))
+#(if (and (pair? rendernote-drop) (not (eq? rendernote-mode 'midi)))
+     (let ((handler toplevel-score-handler))
+       (set! toplevel-score-handler
+         (lambda (score)
+           (let ((s (ly:make-score
+                     (music-filter (lambda (m) (not (rn-tagged-with-any? m rendernote-drop)))
+                                   (ly:score-music score))))
+                 (header (ly:score-header score)))
+             (for-each (lambda (def) (ly:score-add-output-def! s def)) (ly:score-output-defs score))
+             (if (module? header) (ly:score-set-header! s header))
+             (handler s))))))

@@ -35,7 +35,7 @@ MuseScore users export MusicXML first.
 
 `<Title>.html` (spaces in the title become hyphens), one self-contained file holding:
 
-- the full score and each part, engraved by LilyPond as SVG
+- the full score and each part, engraved by LilyPond as SVG, stored gzipped and unpacked by the page when it opens
 - the MIDI, one track per part
 - the full score and part PDFs, as download buttons
 - the sounds for the instruments used, from MuseScore General (fetched once, 40 MB, into the user's cache; without it the page uses a plain synth sound)
@@ -51,18 +51,20 @@ Loose copies of the PDFs and `.mid` files (`Scarborough-Fair-Part-1.pdf` and so 
   The page shows the A4 or phone engraving, whichever fits the screen.
 - Moving lines, a view for following a part by ear and eye: the score on one line slides past a fixed playhead, and above it each part is a coloured line of its pitches, at the same scale as the score, so each stretch of colour sits over its notes.
   Colours run with pitch like light (highest blue, lowest red), faint guide lines mark each octave of the key's home note, and on a part's tab that part's line is bold.
+- Words in more than one language: the score tags each language's lyrics (`\tag #'de`) and names its languages in one line, `rendernoteLanguages = "en:English de:Deutsch"`.
+  Every view and PDF is engraved once per language, since the words change the spacing, and the page has a switch between them; the first language is shown first.
 - Tap any note to play from there.
   Notes light up as they sound, and the page scrolls a line at a time.
 - Tempo slider; volume for each part, and mute and solo when there is more than one; click volume, on every beat or only the downbeat, and count-in length; loop between two bars.
 - The page makes the click and count-in itself, so they follow the tempo and settings.
 - Swing, a playback setting: the second eighth of each beat comes late, as in triplets, while the score stays written in straight eighths.
-- Settings are remembered by each browser and can be put in the link (`#view=Part 1&tempo=80&swing=on&lines=on`), so one setup can be shared.
+- Settings are remembered by each browser and can be put in the link (`#view=Part 1&lang=de&tempo=80&swing=on&lines=on`), so one setup can be shared.
 - The build date (and git commit, if the score is in git) shows at the bottom, so players can tell which version they have.
 
 ## Code
 
 - `rendernote/build.py`: runs LilyPond, reads the MIDI and assembles the HTML.
-- `rendernote/rendernote.ily`: what Rendernote adds to every score (note timing in the SVG, other parts smaller or left out, the phone page size, MIDI with repeats played out).
+- `rendernote/rendernote.ily`: what Rendernote adds to every score (note timing in the SVG, other parts smaller or left out, the phone page size, the one-line engraving, other languages' words left out, MIDI with repeats played out).
 - `rendernote/soundfont.py`: reads an instrument's samples from a SoundFont.
 - `rendernote/page.html`, `rendernote/player.js`: the page, and playback and controls on the browser's own Web Audio, with no libraries.
 - `rendernote/cli.py`: the `rendernote` command.

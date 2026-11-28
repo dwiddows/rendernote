@@ -1,7 +1,7 @@
 // Rendernote page: views, playback, mixer, click and loop, on plain Web Audio.
 // Everything it needs is in the #rn-data block written by build.py:
 //   midi.tracks [{name, program, notes: [[start, end, key, velocity]]}]  (in quarter notes)
-//   midi.tempos [[beat, bpm]], midi.meter [numerator, denominator]
+//   midi.tempos [[beat, bpm]], midi.meter [numerator, denominator], midi.key [sharps (flats < 0), minor 0/1]
 //   sounds {program: [{lo, hi, root, tune, rate, loop, format, audio}]}
 //   files {filename: base64}, views [names], version
 
@@ -16,11 +16,11 @@ const $ = id => document.getElementById(id);
 // ------------------------------------------------------------ settings
 // Defaults, then this browser's last settings, then anything in the link.
 const KEY = "rendernote:" + D.title;
-const S = { view: "Score", tempo: 100, swing: "off", click: "off", clickVol: 70, countIn: 1, loop: false,
+const S = { view: "Score", tempo: 100, swing: "off", lines: "off", click: "off", clickVol: 70, countIn: 1, loop: false,
             loopFrom: 1, loopTo: Math.max(1, Math.ceil(lastBeat / BAR)),
             vol: {}, mute: {}, solo: {} };
 try { Object.assign(S, JSON.parse(localStorage.getItem(KEY) || "{}")); } catch (e) {}
-const LINK = { view: "view", tempo: "tempo", swing: "swing", click: "click", clickVol: "clickvol", countIn: "countin" };
+const LINK = { view: "view", tempo: "tempo", swing: "swing", lines: "lines", click: "click", clickVol: "clickvol", countIn: "countin" };
 for (const [k, v] of new URLSearchParams(location.hash.slice(1))) {
   const name = Object.keys(LINK).find(n => LINK[n] === k);
   if (name) S[name] = typeof S[name] === "number" ? Number(v) : v;
@@ -222,14 +222,17 @@ function stop() {
 }
 
 // ------------------------------------------------------------ the score on screen
-// Each view is engraved twice: an A4-width page, and a 100 mm page for phones.
+// Each view is engraved three times: an A4-width page, a 100 mm page for phones,
+// and the whole piece on one line for the moving view.
 const NARROW = 700;   // px: below this the phone engraving is shown
-const layout = () => innerWidth < NARROW ? "narrow" : "wide";
+const moving = () => S.lines === "on";
+const pageLayout = () => innerWidth < NARROW ? "narrow" : "wide";
+const layout = () => moving() ? "line" : pageLayout();
 const views = {};
 const current = () => views[S.view + "/" + layout()];
 document.querySelectorAll(".view").forEach(v => {
   views[v.dataset.view + "/" + v.dataset.layout] = {
-    el: v,
+    el: v, svg: v.querySelector("svg"),
     notes: [...v.querySelectorAll(".rn-note")].map(el => ({ el, s: +el.dataset.start, e: +el.dataset.end })),
   };
 });
@@ -237,17 +240,160 @@ document.querySelectorAll(".view").forEach(v => {
 function showView(name) {
   S.view = name;
   for (const [n, v] of Object.entries(views)) v.el.hidden = n !== name + "/" + layout();
+  document.body.classList.toggle("moving", moving());
+  $("stage").hidden = !moving();
+  if (moving()) fitLine(current());
   document.querySelectorAll("#tabs button").forEach(b => b.setAttribute("aria-pressed", b.dataset.view === name));
   save();
 }
 
+// ------------------------------------------------------------ the moving view
+// The score on one line slides right to left past a fixed playhead, and above it
+// each part is a coloured line of its pitches, drawn to the same scale, so a note
+// in the score sits straight under its stretch of line.
+// Colours run with frequency like light: the highest part blue, then green and yellow, the lowest red.
+const canvas = $("lines");
+const allKeys = tracks.flatMap(t => t.notes.map(n => n[2]));
+const lowKey = Math.min(...allKeys) - 2, highKey = Math.max(...allKeys) + 2;
+const meanKey = t => t.notes.reduce((a, n) => a + n[2], 0) / t.notes.length;
+const byHeight = tracks.map((t, i) => i).sort((a, b) => meanKey(tracks[b]) - meanKey(tracks[a]));
+const hue = {};
+byHeight.forEach((i, rank) => hue[i] = byHeight.length > 1 ? 215 - 215 * rank / (byHeight.length - 1) : 215);
+let cursor = 0;          // the beat at the playhead when nothing is playing
+// The key's home note (the tonic), for a guide line at each octave of it.
+const [sharps, minor] = D.midi.key || [0, 0];
+const tonic = ((sharps * 7 + (minor ? 9 : 0)) % 12 + 12) % 12;
+const tonicName = (sharps < 0 ? ["C", "D♭", "D", "E♭", "E", "F", "G♭", "G", "A♭", "A", "B♭", "B"]
+                              : ["C", "C♯", "D", "D♯", "E", "F", "F♯", "G", "G♯", "A", "A♯", "B"])[tonic];
+
+// Size the one-line score like the pages (smaller if the lines and score together
+// wouldn't fit the window), make the lines as tall as the score, and measure where
+// each beat falls along the line.
+function fitLine(v) {
+  if (!v.cropped) {        // the engraving keeps a page's height: trim it to the music
+    v.svg.style.transform = "";
+    const bb = v.svg.getBBox();
+    v.svg.setAttribute("viewBox", `${bb.x - 1} ${bb.y - 1} ${bb.width + 2} ${bb.height + 2}`);
+    v.cropped = true;
+  }
+  const vb = v.svg.viewBox.baseVal, page = views["Score/" + pageLayout()].svg.viewBox.baseVal;
+  const room = innerHeight - document.querySelector("header").getBoundingClientRect().height - 24;
+  const scale = Math.min((Math.min(innerWidth, 1100) - 16) / page.width, room / 2 / vb.height);
+  v.svg.style.width = vb.width * scale + "px";
+  v.svg.style.height = vb.height * scale + "px";
+  canvas.style.height = Math.max(120, vb.height * scale) + "px";
+  v.svg.style.transform = "";
+  const left = v.svg.getBoundingClientRect().left, at = new Map();
+  for (const n of v.notes) {
+    const x = n.el.getBoundingClientRect().left - left;
+    if (!at.has(n.s) || x < at.get(n.s)) at.set(n.s, x);
+  }
+  // beats in time order with x always moving right: [[beat, x]]
+  v.map = [];
+  for (const [b, x] of [...at].sort((p, q) => p[0] - q[0])) if (!v.map.length || x > v.map[v.map.length - 1][1] + 0.5) v.map.push([b, x]);
+  const [b0, x0] = v.map[0], [b1, x1] = v.map[v.map.length - 1];
+  v.slope = v.map.length > 1 ? (x1 - x0) / (b1 - b0) : 40;
+}
+
+// beat -> x along the line, and back, between the measured notes
+function along(map, slope, val, from, to) {
+  if (val <= map[0][from]) return map[0][to] + (val - map[0][from]) * (from ? 1 / slope : slope);
+  const last = map[map.length - 1];
+  if (val >= last[from]) return last[to] + (val - last[from]) * (from ? 1 / slope : slope);
+  let lo = 0, hi = map.length - 1;
+  while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (map[mid][from] <= val) lo = mid; else hi = mid; }
+  const [p, q] = [map[lo], map[hi]];
+  return p[to] + (val - p[from]) / (q[from] - p[from]) * (q[to] - p[to]);
+}
+const xOf = (v, beat) => along(v.map, v.slope, beat, 0, 1);
+const beatOf = (v, x) => along(v.map, v.slope, x, 1, 0);
+const headAt = w => w * (innerWidth < NARROW ? 0.2 : 0.3);
+
+function drawLines(beat) {
+  if (!moving()) return;
+  const v = current();
+  if (!v.map) fitLine(v);
+  const dpr = devicePixelRatio || 1, w = canvas.clientWidth, h = canvas.clientHeight;
+  if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) { canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr); }
+  const g = canvas.getContext("2d");
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  g.clearRect(0, 0, w, h);
+  const head = headAt(w), shift = head - xOf(v, beat);
+  v.svg.style.transform = `translateX(${shift}px)`;
+  const x = b => xOf(v, b) + shift;
+  const pad = Math.max(10, h * 0.06);
+  const y = k => h - pad - (k - lowKey) / (highKey - lowKey) * (h - 2 * pad);
+  const step = (h - 2 * pad) / (highKey - lowKey);     // px per semitone
+  // a faint line at each octave of the tonic, labelled
+  g.font = "12px system-ui, sans-serif"; g.textBaseline = "middle";
+  for (let k = tonic; k <= 127; k += 12) {
+    if (k < lowKey || k > highKey) continue;
+    g.strokeStyle = "rgba(255,255,255,0.13)"; g.lineWidth = 1;
+    g.beginPath(); g.moveTo(0, y(k)); g.lineTo(w, y(k)); g.stroke();
+    g.fillStyle = "rgba(255,255,255,0.4)"; g.fillText(tonicName + (Math.floor(k / 12) - 1), 6, y(k) - 8);
+  }
+  // bar lines, very faint, where each bar starts in the score
+  const first = Math.max(0, Math.floor(beatOf(v, xOf(v, beat) - head) / BAR) * BAR);
+  for (let b = first; b <= lastBeat && x(b) < w; b += BAR) {
+    g.strokeStyle = "rgba(255,255,255,0.07)";
+    g.beginPath(); g.moveTo(x(b) - 6, 0); g.lineTo(x(b) - 6, h); g.stroke();
+  }
+  const focus = D.parts.includes(S.view) ? S.view : null;
+  const thick = Math.max(4, Math.min(14, step * 0.8));
+  for (const i of [...byHeight].reverse()) {
+    const t = tracks[i], mine = !focus || t.name === focus;
+    const width = focus ? (mine ? thick * 1.4 : thick * 0.5) : thick;
+    let prev = null;
+    for (const [s, e, key] of t.notes) {
+      if (x(e) < -10) { prev = [s, e, key]; continue; }
+      if (x(s) > w + 10) break;
+      const past = e <= beat, on = s <= beat && beat < e;
+      const light = on ? 64 : past ? 38 : 52, alpha = mine ? (past ? 0.55 : 1) : 0.28;
+      g.strokeStyle = `hsla(${hue[i]}, 85%, ${light}%, ${alpha})`;
+      g.lineCap = "round";
+      // a thin slide from the note before, when one follows straight on from the other
+      if (prev && s - prev[1] < 0.01 && prev[2] !== key) {
+        g.lineWidth = 2;
+        g.beginPath(); g.moveTo(x(s) - 3, y(prev[2])); g.lineTo(x(s) + 3, y(key)); g.stroke();
+      }
+      g.lineWidth = width;
+      g.shadowColor = on ? `hsl(${hue[i]}, 90%, 60%)` : "transparent";
+      g.shadowBlur = on ? 16 : 0;
+      const a = x(s) + width / 2, z = Math.max(a, x(e) - width / 2 - 2);
+      g.beginPath(); g.moveTo(a, y(key)); g.lineTo(z, y(key)); g.stroke();
+      g.shadowBlur = 0;
+      prev = [s, e, key];
+    }
+  }
+  // the playhead
+  g.strokeStyle = "rgba(255,255,255,0.75)"; g.lineWidth = 2;
+  g.beginPath(); g.moveTo(head, 0); g.lineTo(head, h); g.stroke();
+}
+
+const shownBeat = () => play && ctx && ctx.currentTime >= play.t0 ? unswing(beatAt(secondsAt(play.from) + ctx.currentTime - play.t0)) : cursor;
+
+// Tap the lines to play from there; when stopped, swipe or scroll sideways to look along.
+canvas.addEventListener("click", e => {
+  const v = current(), head = headAt(canvas.clientWidth);
+  const b = beatOf(v, xOf(v, shownBeat()) + e.offsetX - head);
+  playFrom(Math.max(0, Math.round(b / BEAT) * BEAT));
+});
+$("stage").parentElement.addEventListener("wheel", e => {
+  if (!moving() || play || Math.abs(e.deltaX) <= Math.abs(e.deltaY)) return;
+  e.preventDefault();
+  const v = current();
+  cursor = Math.max(0, Math.min(lastBeat, beatOf(v, xOf(v, cursor) + e.deltaX)));
+}, { passive: false });
+
 let lastScroll = 0;
 function frame() {
   requestAnimationFrame(frame);
-  if (!play || !ctx) return;
+  if (!play || !ctx) { drawLines(cursor); return; }
   const now = ctx.currentTime;
-  if (now < play.t0) { $("where").textContent = "Count-in"; return; }
+  if (now < play.t0) { $("where").textContent = "Count-in"; drawLines(play.from); return; }
   const beat = unswing(beatAt(secondsAt(play.from) + now - play.t0));
+  cursor = beat;
+  drawLines(beat);
   $("where").textContent = `Bar ${Math.floor(beat / BAR) + 1}`;
   let first = null;
   for (const n of current().notes) {
@@ -255,8 +401,8 @@ function frame() {
     if (on !== n.el.classList.contains("on")) n.el.classList.toggle("on", on);
     if (on && !first) first = n.el;
   }
-  // keep the line that's playing just under the header
-  if (first && performance.now() - lastScroll > 700) {
+  // on the pages, keep the line that's playing just under the header
+  if (!moving() && first && performance.now() - lastScroll > 700) {
     const top = first.getBoundingClientRect().top;
     const head = document.querySelector("header").getBoundingClientRect().bottom;
     if (top < head + 10 || top > innerHeight * 0.75) {
@@ -288,6 +434,8 @@ function setup() {
   $("tempo-out").textContent = `${S.tempo}% (♩ = ${bpm()})`;
   $("tempo").oninput = e => { S.tempo = +e.target.value; $("tempo-out").textContent = `${S.tempo}% (♩ = ${bpm()})`; save(); };
   $("tempo").onchange = restart;
+  $("lines-on").checked = moving();
+  $("lines-on").onchange = e => { S.lines = e.target.checked ? "on" : "off"; showView(S.view); };
   $("swing").checked = S.swing === "on";
   $("swing").onchange = e => { S.swing = e.target.checked ? "on" : "off"; save(); restart(); };
 
@@ -337,7 +485,13 @@ function setup() {
   $("version").textContent = D.version;
   showView(S.view);
   let wasLayout = layout();
-  addEventListener("resize", () => { if (layout() !== wasLayout) { wasLayout = layout(); showView(S.view); } });
+  // the moving view is sized to the room under the controls, so measure again when either changes
+  const refit = () => { if (moving()) { for (const v of Object.values(views)) v.map = null; fitLine(current()); } };
+  new ResizeObserver(refit).observe(document.querySelector("header"));
+  addEventListener("resize", () => {
+    if (moving()) refit();
+    else if (layout() !== wasLayout) { wasLayout = layout(); showView(S.view); }
+  });
   requestAnimationFrame(frame);
 }
 setup();

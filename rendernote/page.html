@@ -29,6 +29,13 @@
   .view svg { display: block; width: 100%; height: auto; background: white; }
   .rn-note { cursor: pointer; }
   .rn-note.on path, .rn-note.on { fill: var(--on); }
+  /* the moving view: pitch lines above the score on one line, sliding along together */
+  body.moving header { position: static; }          /* the controls push the moving view down, never cover it */
+  body.moving main { max-width: none; padding: .5rem 0; }
+  #stage[hidden] { display: none; }
+  #lines { display: block; width: 100%; background: #101418; cursor: pointer; touch-action: pan-y; }
+  body.moving .view { overflow: hidden; background: white; }
+  body.moving .view svg { width: auto; max-width: none; will-change: transform; }
   footer { max-width: 1100px; margin: 1rem auto 2rem; padding: 0 1rem; color: var(--muted); font-size: .9rem; }
   footer ul { padding-left: 1.2rem; }
   footer pre { white-space: pre-wrap; font-size: .8rem; }
@@ -45,6 +52,7 @@
     <button class="primary" id="play">Play</button>
     <button id="from-top">From the top</button>
     <span id="where">Tap a note to play from it</span>
+    <label><input type="checkbox" id="lines-on"> Moving lines</label>
   </div>
   <details id="settings-box">
     <summary>Tempo, swing, mixer, click, loop</summary>
@@ -74,6 +82,7 @@
   </details>
 </header>
 <main>
+<div id="stage" hidden><canvas id="lines" aria-label="Each part's pitch as a coloured line, above the same notes in the score"></canvas></div>
 {{VIEWS}}
 </main>
 <footer>

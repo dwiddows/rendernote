@@ -3,6 +3,7 @@
 %% Set before this file is included (build.py writes a small wrapper):
 %%   rendernote-focus  the part a view is for, or #f for the full score
 %%   rendernote-narrow #t for the phone-width engraving of a view
+%%   rendernote-line   #t for the whole piece on one line, for the moving view
 %%   rendernote-mode   'shrink  other parts drawn smaller (the page)
 %%                     'remove  other parts left out (a part's PDF)
 %%                     'midi    no engraving; MIDI with repeats played out
@@ -90,3 +91,13 @@ rnFocus =
                    (unfold-repeats-fully (ly:music-deep-copy (ly:score-music score))))))
            (ly:score-add-output-def! s (ly:output-def-clone $defaultmidi))
            (collect-scores-for-book s)))))
+
+%% The moving view: the whole piece on one line, with no titles or footers,
+%% so the page can slide it along under the pitch lines.
+#(if rendernote-line
+     (ly:parser-include-string
+      "\\paper { page-breaking = #ly:one-line-breaking
+                  bookTitleMarkup = \\markup \\null  scoreTitleMarkup = \\markup \\null
+                  oddHeaderMarkup = \\markup \\null  evenHeaderMarkup = \\markup \\null
+                  oddFooterMarkup = \\markup \\null  evenFooterMarkup = \\markup \\null
+                  top-margin = 2\\mm  bottom-margin = 2\\mm }"))

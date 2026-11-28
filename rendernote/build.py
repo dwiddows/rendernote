@@ -1,8 +1,8 @@
 """Turn a LilyPond score into one self-contained HTML file.
 
 LilyPond runs once per view: the full score and each part as SVG (every note
-head tagged with its part and timing), each part as a PDF, the full score as
-a PDF, and the MIDI with repeats played out. The page, its player, the notes
+head tagged with its part and timing), as pages and as one long line for the
+moving view; each part as a PDF, the full score as a PDF, and the MIDI with repeats played out. The page, its player, the notes
 from the MIDI, the SVGs, the PDFs and the instrument samples all go into
 <Title>.html next to the score.
 """
@@ -30,13 +30,14 @@ def lilypond():
         sys.exit("Rendernote needs LilyPond: pip install lilypond")
 
 
-def engrave(score, work, name, focus=None, mode="none", backend=None, narrow=False):
+def engrave(score, work, name, focus=None, mode="none", backend=None, narrow=False, line=False):
     """Run LilyPond on the score with rendernote.ily; returns the output base path."""
     wrapper = os.path.join(work, name + ".ly")
     with open(wrapper, "w") as f:
         f.write('#(define-public rendernote-focus %s)\n' % ("#f" if focus is None else json.dumps(focus)))
         f.write("#(define-public rendernote-mode '%s)\n" % mode)
         f.write("#(define-public rendernote-narrow %s)\n" % ("#t" if narrow else "#f"))
+        f.write("#(define-public rendernote-line %s)\n" % ("#t" if line else "#f"))
         f.write('\\include "%s"\n' % os.path.join(HERE, "rendernote.ily"))
         f.write('\\include "%s"\n' % os.path.abspath(score))
     cmd = [lilypond(), "-s", "-dno-point-and-click", "-I", os.path.dirname(os.path.abspath(score)), "-o", os.path.join(work, name)]
@@ -56,10 +57,10 @@ def clean_svg(svg):
 # ---------------------------------------------------------------- MIDI
 
 def read_midi(path):
-    """Notes per track, tempo changes, time signature and programs, in quarter notes."""
+    """Notes per track, tempo changes, time and key signatures and programs, in quarter notes."""
     data = open(path, "rb").read()
     ntracks, ppq = struct.unpack(">HH", data[10:14])
-    pos, tracks, tempos, meter = 14, [], [], (4, 4)
+    pos, tracks, tempos, meter, keysig = 14, [], [], (4, 4), None
     while pos < len(data):
         size = struct.unpack(">I", data[pos + 4:pos + 8])[0]
         body, pos = data[pos + 8:pos + 8 + size], pos + 8 + size
@@ -78,6 +79,7 @@ def read_midi(path):
                 value = body[i:i + length]; i += length
                 if meta == 0x51: tempos.append((tick / ppq, 60e6 / int.from_bytes(value, "big")))
                 elif meta == 0x58: meter = (value[0], 2 ** value[1])
+                elif meta == 0x59 and keysig is None: keysig = (int.from_bytes(value[:1], "big", signed=True), value[1])   # (sharps, minor)
                 elif meta == 0x03: name = value.decode("latin1")
             elif status in (0xF0, 0xF7):
                 length = body[i]; i += 1 + length
@@ -94,7 +96,7 @@ def read_midi(path):
             else:
                 i += 2
         if notes: tracks.append({"name": name, "program": program or 0, "notes": sorted(notes)})
-    return {"tracks": tracks, "tempos": sorted(tempos) or [(0, 120)], "meter": meter}
+    return {"tracks": tracks, "tempos": sorted(tempos) or [(0, 120)], "meter": meter, "key": keysig or (0, 0)}
 
 
 # ---------------------------------------------------------------- sounds
@@ -184,12 +186,14 @@ def build(score, out=None, files=False):
         order = dict(re.findall(r'data-part="([^"]*)" data-order="(\d+)"', svg))
         parts = sorted(order, key=lambda p: int(order[p]))
         views = {("Score", "wide"): clean_svg(svg),
-                 ("Score", "narrow"): clean_svg(open(engrave(score, work, "score-narrow", backend="svg", narrow=True) + ".svg").read())}
+                 ("Score", "narrow"): clean_svg(open(engrave(score, work, "score-narrow", backend="svg", narrow=True) + ".svg").read()),
+                 ("Score", "line"): clean_svg(open(engrave(score, work, "score-line", backend="svg", line=True) + ".svg").read())}
         pdfs = {f"{base}.pdf": b64(engrave(score, work, "print") + ".pdf")}
         for i, part in enumerate(parts):
             for layout in ("wide", "narrow"):
                 views[(part, layout)] = clean_svg(open(engrave(score, work, f"view{i}-{layout}", part, "shrink", "svg",
                                                                narrow=layout == "narrow") + ".svg").read())
+            views[(part, "line")] = clean_svg(open(engrave(score, work, f"view{i}-line", part, "shrink", "svg", line=True) + ".svg").read())
             pdfs[f"{base}-{file_name(part)}.pdf"] = b64(engrave(score, work, f"part{i}", part, "remove") + ".pdf")
         midi_path = engrave(score, work, "midi", mode="midi") + ".midi"
         midi = read_midi(midi_path)

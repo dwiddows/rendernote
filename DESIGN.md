@@ -47,13 +47,16 @@ Loose copies of the PDFs and `.mid` files (`Scarborough-Fair-Part-1.pdf` and so 
 
 - Tabs: full score, then one per part.
 - On a part: the other parts are drawn smaller; the part's own notes are full size.
-- Each view is engraved twice, on an A4-width page and on a 100 mm page for phones; the page shows the one that fits the screen.
+- Each view is engraved three times: on an A4-width page, on a 100 mm page for phones, and as the whole piece on one line for the moving view.
+  The page shows the A4 or phone engraving, whichever fits the screen.
+- Moving lines, a view for following a part by ear and eye: the score on one line slides past a fixed playhead, and above it each part is a coloured line of its pitches, at the same scale as the score, so each stretch of colour sits over its notes.
+  Colours run with pitch like light (highest blue, lowest red), faint guide lines mark each octave of the key's home note, and on a part's tab that part's line is bold.
 - Tap any note to play from there.
   Notes light up as they sound, and the page scrolls a line at a time.
 - Tempo slider; volume for each part, and mute and solo when there is more than one; click volume, on every beat or only the downbeat, and count-in length; loop between two bars.
 - The page makes the click and count-in itself, so they follow the tempo and settings.
 - Swing, a playback setting: the second eighth of each beat comes late, as in triplets, while the score stays written in straight eighths.
-- Settings are remembered by each browser and can be put in the link (`#view=Part 1&tempo=80&swing=on`), so one setup can be shared.
+- Settings are remembered by each browser and can be put in the link (`#view=Part 1&tempo=80&swing=on&lines=on`), so one setup can be shared.
 - The build date (and git commit, if the score is in git) shows at the bottom, so players can tell which version they have.
 
 ## Code

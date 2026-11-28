@@ -94,14 +94,20 @@ rnFocus =
            (collect-scores-for-book s)))))
 
 %% The moving view: the whole piece on one line, with no titles or footers,
-%% so the page can slide it along under the pitch lines.
+%% so the page can slide it along under the pitch lines. Notes and rests take
+%% room in proportion to their length, so the line moves at a steady speed and
+%% a rest is as long on the page as it is in time. (Spacing isn't strict, so
+%% syllables on quick notes still push the notes apart rather than collide.)
 #(if rendernote-line
      (ly:parser-include-string
       "\\paper { page-breaking = #ly:one-line-breaking
                   bookTitleMarkup = \\markup \\null  scoreTitleMarkup = \\markup \\null
                   oddHeaderMarkup = \\markup \\null  evenHeaderMarkup = \\markup \\null
                   oddFooterMarkup = \\markup \\null  evenFooterMarkup = \\markup \\null
-                  top-margin = 2\\mm  bottom-margin = 2\\mm }"))
+                  top-margin = 2\\mm  bottom-margin = 2\\mm }
+       \\layout { \\context { \\Score
+                    proportionalNotationDuration = #(ly:make-moment 1/16)
+                    \\override SpacingSpanner.uniform-stretching = ##t } }"))
 
 %% Words in several languages: leave out the music tagged with the other
 %% languages, so this engraving has one language's words.

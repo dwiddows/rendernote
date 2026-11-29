@@ -3,6 +3,7 @@ __pycache__/
 *.html
 !rendernote/*.html
 !examples/*.html
+!examples/*/*.html
 build/
 *.egg-info/
 dist/

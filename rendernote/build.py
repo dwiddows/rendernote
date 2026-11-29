@@ -2,7 +2,7 @@
 
 LilyPond runs once per view: the full score and each part as SVG (every note
 head tagged with its part and timing), as pages and as one long line for the
-moving view; each part as a PDF, the full score as a PDF, all of it once for each
+Ribbons; each part as a PDF, the full score as a PDF, all of it once for each
 language the score's words are in, and the MIDI with repeats played out. The page, its player, the notes
 from the MIDI, the SVGs, the PDFs and the instrument samples all go into
 <Title>.html next to the score, the SVGs gzipped.
@@ -161,10 +161,15 @@ def languages(score):
 
 
 def grey_parts(score):
-    """The parts the moving view draws in grey to white rather than in colour, such as
+    """The parts Ribbons draws in grey to white rather than in colour, such as
     drones and ostinatos, named in one line: rendernoteGrey = "Pes I, Pes II"."""
     m = re.search(r'^\s*rendernoteGrey\s*=\s*"([^"]*)"', open(score).read(), re.M)
     return [p.strip() for p in m.group(1).split(",") if p.strip()] if m else []
+
+
+def ribbons(score):
+    """Whether the page opens in Ribbons: the score says so with rendernoteRibbons = ##t."""
+    return bool(re.search(r"^\s*rendernoteRibbons\s*=\s*##t", open(score).read(), re.M))
 
 
 def file_name(text):
@@ -242,7 +247,8 @@ def build(score, out=None, files=False):
         data = {"title": title, "parts": [t["name"] for t in midi["tracks"]], "views": list(dict.fromkeys(v for v, _, _ in views)),
                 "midi": midi, "sounds": {str(k): v for k, v in sounds.items()},
                 "files": {name: data for name, data in pdfs.items()} | {f"{base}.mid": b64(midi_path)},
-                "languages": [list(l) for l in langs if l[0]], "fileLanguage": lang_of, "grey": grey_parts(score),
+                "languages": [list(l) for l in langs if l[0]], "fileLanguage": lang_of,
+                "ribbons": ribbons(score), "grey": grey_parts(score),
                 "version": version_line(score), "build": datetime.datetime.now().isoformat(timespec="seconds")}
         if files:
             for name, content in data["files"].items():

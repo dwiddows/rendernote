@@ -3,7 +3,7 @@
 %% Set before this file is included (build.py writes a small wrapper):
 %%   rendernote-focus  the part a view is for, or #f for the full score
 %%   rendernote-narrow #t for the phone-width engraving of a view
-%%   rendernote-line   #t for the whole piece on one line, for the moving view
+%%   rendernote-line   #t for the whole piece on one line, for Ribbons
 %%   rendernote-drop   the tags of the other languages, whose words are left out
 %%   rendernote-mode   'shrink  other parts drawn smaller (the page)
 %%                     'remove  other parts left out (a part's PDF)
@@ -93,7 +93,7 @@ rnFocus =
            (ly:score-add-output-def! s (ly:output-def-clone $defaultmidi))
            (collect-scores-for-book s)))))
 
-%% The moving view: the whole piece on one line, with no titles or footers,
+%% Ribbons: the whole piece on one line, with no titles or footers,
 %% so the page can slide it along under the pitch lines. Notes and rests take
 %% room in proportion to their length, so the line moves at a steady speed and
 %% a rest is as long on the page as it is in time. (Spacing isn't strict, so

@@ -3,6 +3,11 @@
 RenderNote takes a music score and prepares each part for playing along live, with the audio of the whole piece to follow.
 A LilyPond score goes in, and one HTML file comes out that opens in any browser.
 
+[![Silent Night in Ribbons: each voice a coloured ribbon of its pitches, above the same notes in the score](https://dwiddows.github.io/rendernote/images/ribbons-silent-night.jpg)](https://dwiddows.github.io/rendernote/examples/silent-night/Silent-Night.html)
+
+In Ribbons, each part is a coloured ribbon of its pitches, sliding along above the same notes in the score, so singers who don't read music can follow their line by eye.
+Try [Silent Night](https://dwiddows.github.io/rendernote/examples/silent-night/Silent-Night.html), or see [all the examples](https://dwiddows.github.io/rendernote/examples/).
+
 You need [LilyPond](https://lilypond.org/download.html) (on a Mac, `brew install lilypond`).
 Then:
 

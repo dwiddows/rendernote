@@ -5,7 +5,7 @@
 //   sounds {program: [{lo, hi, root, tune, rate, loop, format, audio}]}
 //   files {filename: base64}, views [names], version
 //   languages [[code, label]] for the words, if more than one; fileLanguage {filename: code}
-//   grey [part names] drawn in grey to white in the moving view
+//   grey [part names] drawn in grey to white in Ribbons
 
 const D = JSON.parse(document.getElementById("rn-data").textContent);
 const tracks = D.midi.tracks;
@@ -23,13 +23,13 @@ const $ = id => document.getElementById(id);
 // Defaults, then this browser's last settings, then anything in the link.
 const KEY = "rendernote:" + D.title;
 const LANGS = D.languages || [];
-const S = { view: "Score", lang: LANGS.length ? LANGS[0][0] : "", tempo: 100, swing: "off", lines: "off", click: "off", clickVol: 70, countIn: 1, loop: false,
+const S = { view: "Score", lang: LANGS.length ? LANGS[0][0] : "", tempo: 100, swing: "off", lines: D.ribbons ? "on" : "off", click: "off", clickVol: 70, countIn: 1, loop: false,
             loopFrom: 1, loopTo: Math.max(1, Math.ceil(lastBeat / BAR)),
             vol: {}, mute: {}, solo: {} };
 try { Object.assign(S, JSON.parse(localStorage.getItem(KEY) || "{}")); } catch (e) {}
-const LINK = { view: "view", lang: "lang", tempo: "tempo", swing: "swing", lines: "lines", click: "click", clickVol: "clickvol", countIn: "countin" };
+const LINK = { view: "view", lang: "lang", tempo: "tempo", swing: "swing", lines: "ribbons", click: "click", clickVol: "clickvol", countIn: "countin" };
 for (const [k, v] of new URLSearchParams(location.hash.slice(1))) {
-  const name = Object.keys(LINK).find(n => LINK[n] === k);
+  const name = Object.keys(LINK).find(n => LINK[n] === k) || (k === "lines" ? "lines" : null);   // "lines" was the old name for ribbons
   if (name) S[name] = typeof S[name] === "number" ? Number(v) : v;
   if (k === "loop") { const [a, b] = v.split("-").map(Number); Object.assign(S, { loop: true, loopFrom: a, loopTo: b || a }); }
   if (k === "mute") v.split(",").forEach(p => S.mute[p] = true);
@@ -239,7 +239,7 @@ function stop() {
 
 // ------------------------------------------------------------ the score on screen
 // Each view is engraved three times: an A4-width page, a 100 mm page for phones,
-// and the whole piece on one line for the moving view; and again for each language of the words.
+// and the whole piece on one line for Ribbons; and again for each language of the words.
 const NARROW = 700;   // px: below this the phone engraving is shown
 const moving = () => S.lines === "on";
 const pageLayout = () => innerWidth < NARROW ? "narrow" : "wide";
@@ -266,7 +266,7 @@ function showView(name) {
   save();
 }
 
-// ------------------------------------------------------------ the moving view
+// ------------------------------------------------------------ Ribbons
 // The score on one line slides right to left past a fixed playhead, and above it
 // each part is a coloured line of its pitches, drawn to the same scale, so a note
 // in the score sits straight under its stretch of line.
@@ -524,7 +524,7 @@ function setup() {
   $("version").textContent = D.version;
   showView(S.view);
   let wasLayout = layout();
-  // the moving view is sized to the room under the controls, so measure again when either changes
+  // Ribbons is sized to the room under the controls, so measure again when either changes
   const refit = () => { if (moving()) { for (const v of Object.values(views)) v.map = null; fitLine(current()); } };
   new ResizeObserver(refit).observe(document.querySelector("header"));
   addEventListener("resize", () => {

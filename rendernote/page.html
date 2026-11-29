@@ -31,7 +31,7 @@
   .view svg { display: block; width: 100%; height: auto; background: white; }
   .rn-note { cursor: pointer; }
   .rn-note.on path, .rn-note.on { fill: var(--on); }
-  /* the moving view: pitch lines above the score on one line, sliding along together */
+  /* Ribbons: each part's pitches as a coloured ribbon above the score on one line, sliding along together */
   body.moving header { position: static; }          /* the controls push the moving view down, never cover it */
   body.moving main { max-width: none; padding: .5rem 0; }
   #stage[hidden] { display: none; }
@@ -55,7 +55,7 @@
     <button class="primary" id="play">Play</button>
     <button id="from-top">From the top</button>
     <span id="where">Tap a note to play from it</span>
-    <label><input type="checkbox" id="lines-on"> Moving lines</label>
+    <label title="Each part as a coloured ribbon of its pitches, over the score on one line"><input type="checkbox" id="lines-on"> Ribbons</label>
   </div>
   <details id="settings-box">
     <summary>Tempo, swing, mixer, click, loop</summary>
@@ -85,7 +85,7 @@
   </details>
 </header>
 <main>
-<div id="stage" hidden><canvas id="lines" aria-label="Each part's pitch as a coloured line, above the same notes in the score"></canvas></div>
+<div id="stage" hidden><canvas id="lines" aria-label="Ribbons: each part's pitches as a coloured ribbon, above the same notes in the score"></canvas></div>
 {{VIEWS}}
 </main>
 <footer>

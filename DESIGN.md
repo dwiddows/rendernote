@@ -51,12 +51,15 @@ Loose copies of the PDFs and `.mid` files (`Scarborough-Fair-Part-1.pdf` and so 
   The page shows the A4 or phone engraving, whichever fits the screen.
 - Moving lines, a view for following a part by ear and eye: the score on one line, spaced in proportion to each note's length (so it moves at a steady speed and rests take their real time), slides past a fixed playhead, and above it each part is a coloured line of its pitches, at the same scale as the score, so each stretch of colour sits over its notes.
   Colours run with pitch like light (highest blue, lowest red), faint guide lines mark each octave of the key's home note, and on a part's tab that part's line is bold.
+  Parts that keep a pattern going underneath, such as drones and ostinatos, can be drawn in grey to white instead (lowest grey, highest white), so the colours stay with the tune: the score names them in one line, `rendernoteGrey = "Pes I, Pes II"`.
 - Words in more than one language: the score tags each language's lyrics (`\tag #'de`) and names its languages in one line, `rendernoteLanguages = "en:English de:Deutsch"`.
   Every view and PDF is engraved once per language, since the words change the spacing, and the page has a switch between them; the first language is shown first.
 - Tap any note to play from there.
   Notes light up as they sound, and the page scrolls a line at a time.
 - Tempo slider; volume for each part, and mute and solo when there is more than one; click volume, on every beat or only the downbeat, and count-in length; loop between two bars.
 - The page makes the click and count-in itself, so they follow the tempo and settings.
+  The click is high at the start of each bar, and in 6/8, 9/8 and 12/8 at the start of each group of three eighths, so 12/8 counts in as four threes.
+  The count-in lines up with the bar wherever playing starts, so starting partway through a bar or a group, or from a note between beats, still counts in on the beat with the accents in place.
 - Swing, a playback setting: the second eighth of each beat comes late, as in triplets, while the score stays written in straight eighths.
 - Settings are remembered by each browser and can be put in the link (`#view=Part 1&lang=de&tempo=80&swing=on&lines=on`), so one setup can be shared.
 - The build date (and git commit, if the score is in git) shows at the bottom, so players can tell which version they have.

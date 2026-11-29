@@ -172,14 +172,23 @@ function tick(time, downbeat) {
 }
 
 // ------------------------------------------------------------ playback
+// The count-in before `from`: `countIn` bars of clicks, on the beat at or before `from` so they stay
+// on the beat when playing from a note between beats, at the tempo there; `gap` is from that beat to `from`.
+function countInAt(from, countIn) {
+  const onBeat = Math.floor(from / BEAT + 1e-6) * BEAT;
+  const each = secondsAt(onBeat) - secondsAt(Math.max(0, onBeat - BEAT)) || 60 / tempos[0][1] * BEAT * 100 / S.tempo;
+  const gap = secondsAt(from) - secondsAt(onBeat), beats = countIn * num;
+  return { onBeat, each, gap, beats, lead: beats * each + gap };
+}
+
 // One pass from `from` to `to` (quarter-note beats), starting at audio time t0.
 function schedule(from, to, t0, countIn) {
   const at = b => t0 + secondsAt(b) - secondsAt(from);
   if (countIn) {
-    const beats = countIn * num;
-    const lead = secondsAt(from) - secondsAt(Math.max(0, from - BEAT));   // count in at the tempo where we start
-    const each = lead > 0 ? lead : 60 / tempos[0][1] * BEAT * 100 / S.tempo;
-    for (let i = 0; i < beats; i++) tick(t0 - (beats - i) * each, starts(i * BEAT, GROUP));
+    const { onBeat, each, gap, beats } = countInAt(from, countIn);
+    // each click is high where its beat would start a group (or bar), so the accents line up
+    // with the music even when playing from the middle of a bar
+    for (let i = 0; i < beats; i++) tick(t0 - gap - (beats - i) * each, starts(onBeat - (beats - i) * BEAT, GROUP));
   }
   if (S.click !== "off") {
     for (let b = Math.ceil(from / BEAT - 1e-6) * BEAT; b < to - 1e-6; b += BEAT) {
@@ -204,7 +213,7 @@ async function playFrom(beat) {
   if (looping && (beat < loopA || beat >= loopB)) beat = loopA;
   const to = looping ? loopB : lastBeat;
   const countIn = Number(S.countIn);
-  const lead = countIn ? countIn * num * (secondsAt(beat) - secondsAt(Math.max(0, beat - BEAT)) || 60 / tempos[0][1] * BEAT * 100 / S.tempo) : 0;
+  const lead = countIn ? countInAt(beat, countIn).lead : 0;
   const t0 = ctx.currentTime + 0.1 + lead;
   schedule(beat, to, t0, countIn);
   play = { t0, from: beat, to };

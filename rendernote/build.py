@@ -160,6 +160,13 @@ def languages(score):
     return [tuple(item.split(":", 1)) if ":" in item else (item, item) for item in m.group(1).split()]
 
 
+def grey_parts(score):
+    """The parts the moving view draws in grey to white rather than in colour, such as
+    drones and ostinatos, named in one line: rendernoteGrey = "Pes I, Pes II"."""
+    m = re.search(r'^\s*rendernoteGrey\s*=\s*"([^"]*)"', open(score).read(), re.M)
+    return [p.strip() for p in m.group(1).split(",") if p.strip()] if m else []
+
+
 def file_name(text):
     """A title as a file name with no spaces: "Scarborough Fair" -> "Scarborough-Fair"."""
     return re.sub(r"[^\w.]+", "-", text).strip("-")
@@ -235,7 +242,7 @@ def build(score, out=None, files=False):
         data = {"title": title, "parts": [t["name"] for t in midi["tracks"]], "views": list(dict.fromkeys(v for v, _, _ in views)),
                 "midi": midi, "sounds": {str(k): v for k, v in sounds.items()},
                 "files": {name: data for name, data in pdfs.items()} | {f"{base}.mid": b64(midi_path)},
-                "languages": [list(l) for l in langs if l[0]], "fileLanguage": lang_of,
+                "languages": [list(l) for l in langs if l[0]], "fileLanguage": lang_of, "grey": grey_parts(score),
                 "version": version_line(score), "build": datetime.datetime.now().isoformat(timespec="seconds")}
         if files:
             for name, content in data["files"].items():

@@ -1,12 +1,6 @@
 # Rudolph the Red-Nosed Reindeer for Mandolin
 
-`rudolph-mandolin.ly` is a basic mandolin arrangement of "Rudolph the Red-Nosed Reindeer", with standard notation, tab and chord names, for building a RenderNote play-along page (`Rudolph-the-Red-Nosed-Reindeer-for-Mandolin.html`).
-
-## Copyright
-
-The song is by Johnny Marks, © 1949 St. Nicholas Music, Inc., and is still in copyright.
-The arrangement is shared here as an example of RenderNote with mandolin tab; no licence is given for the song.
-It will be taken down on request from the rights holder.
+`rudolph-mandolin.ly` is a basic mandolin arrangement of "Rudolph the Red-Nosed Reindeer" by Johnny Marks, with standard notation, tab and chord names, for building a RenderNote play-along page (`Rudolph-the-Red-Nosed-Reindeer-for-Mandolin.html`).
 
 ## What's in the score
 

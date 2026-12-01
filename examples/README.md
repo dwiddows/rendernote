@@ -19,7 +19,7 @@ Mandolin arrangements, with notation, tab and chord names; the tab lights up wit
 | Piece | Licence |
 |---|---|
 | [Jingle Bells for Mandolin](jingle-bells-mandolin/Jingle-Bells-for-Mandolin.html) | Song public domain; arrangement CC BY 4.0 |
-| [Rudolph the Red-Nosed Reindeer for Mandolin](rudolph-mandolin/Rudolph-the-Red-Nosed-Reindeer-for-Mandolin.html) | Song © 1949 St. Nicholas Music, Inc., still in copyright; no licence given, and it will be taken down on request |
+| [Rudolph the Red-Nosed Reindeer for Mandolin](rudolph-mandolin/Rudolph-the-Red-Nosed-Reindeer-for-Mandolin.html) | Song by Johnny Marks |
 
 Each folder's NOTES.md gives the sources, what was changed, and how the score was made.
-The RenderNote code is under the MIT licence; each piece keeps the licence shown here.
+The RenderNote code is under the MIT licence; where a piece shows a licence here, that licence is the one that applies to it.

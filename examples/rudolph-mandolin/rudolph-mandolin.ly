@@ -9,7 +9,6 @@
   title = "Rudolph the Red-Nosed Reindeer for Mandolin"
   subtitle = "Basic arrangement, feel free to add fills"
   composer = "Johnny Marks"
-  copyright = "Song © 1949 St. Nicholas Music, Inc."
   tagline = ##f
 }
 

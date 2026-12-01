@@ -9,7 +9,7 @@ Higher voices are blue and green, lower ones yellow and red; parts that repeat a
 | Piece | Parts | Words | Author / arranger |
 |---|---|---|---|
 | [Silent Night](silent-night/Silent-Night.html) | Soprano, alto, tenor, bass | English and German | Franz Xaver Gruber; hymnbook setting edited by Steve Dunlop |
-| [Nun danket alle Gott](nun-danket-alle-gott/Nun-danket-alle-Gott.html) | Soprano, alto, tenor, bass | English and German | Johann Crüger; arr. J. S. Bach (BWV 386); edition by Craig Sapp |
+| [Nun danket alle Gott](nun-danket-alle-gott/Nun-danket-alle-Gott.html) | Soprano, alto, tenor, bass | English and German | Johann Crüger; arr. J. S. Bach (BWV 386); edition by Craig Sapp (CC BY-NC-SA 4.0) |
 | [Row, Row, Row Your Boat](row-your-boat/Row-Row-Row-Your-Boat.html) | Four-voice round | English | Traditional |
 | [Sumer is icumen in](sumer-is-icumen-in/Sumer-is-icumen-in.html) | Four-voice round over a two-part ground | Middle English | Anonymous, 13th century |
 | [Scarborough Fair](Scarborough-Fair.html) | Easy duet | None | Traditional; arr. Dominic Widdows |

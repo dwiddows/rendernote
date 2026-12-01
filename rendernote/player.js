@@ -387,7 +387,8 @@ function drawLines(beat) {
       g.strokeStyle = colour(i, light, alpha, h);
       g.lineCap = "round";
       // a thin slide from the note before, when one follows straight on from the other
-      if (prev && s - prev[1] < 0.01 && prev[2] !== key) {
+      // (not with tab, where the notes move between strings and chords)
+      if (!onString.size && prev && s - prev[1] < 0.01 && prev[2] !== key) {
         g.lineWidth = 2;
         g.beginPath(); g.moveTo(x(s) - 3, y(prev[2])); g.lineTo(x(s) + 3, y(key)); g.stroke();
       }

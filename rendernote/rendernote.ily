@@ -29,10 +29,13 @@
 %% Every note head in the SVG carries its part, when it starts and ends (in
 %% quarter notes from the start of the piece), and its pitch, so the page can
 %% play from any note and light up the notes that are sounding.
+%% Tab numbers carry their timing and pitch but no part: a tab staff shows the
+%% notes of the staff beside it, so it isn't a part of its own.
+#(define (rn-tab? context) (eq? (ly:context-name context) 'TabStaff))
 rnNoteTiming =
 #(lambda (context)
    (make-engraver
-    ((initialize engraver) (rn-part-order (rn-part-name context)))
+    ((initialize engraver) (if (not (rn-tab? context)) (rn-part-order (rn-part-name context))))
     (acknowledgers
      ((note-head-interface engraver grob source-engraver)
       (let* ((event (ly:grob-property grob 'cause))
@@ -40,12 +43,15 @@ rnNoteTiming =
              (len (ly:moment-main (ly:duration-length (ly:event-property event 'duration))))
              (pitch (ly:event-property event 'pitch)))
         (ly:grob-set-property! grob 'output-attributes
-          (list (cons 'class "rn-note")
-                (cons 'data-part (rn-part-name context))
-                (cons 'data-order (number->string (rn-part-order (rn-part-name context))))
-                (cons 'data-start (number->string (exact->inexact (* 4 start))))
-                (cons 'data-end (number->string (exact->inexact (* 4 (+ start len)))))
-                (cons 'data-pitch (number->string (+ 60 (ly:pitch-semitones pitch)))))))))))
+          (append
+           (list (cons 'class "rn-note"))
+           (if (rn-tab? context)
+               '()
+               (list (cons 'data-part (rn-part-name context))
+                     (cons 'data-order (number->string (rn-part-order (rn-part-name context))))))
+           (list (cons 'data-start (number->string (exact->inexact (* 4 start))))
+                 (cons 'data-end (number->string (exact->inexact (* 4 (+ start len)))))
+                 (cons 'data-pitch (number->string (+ 60 (ly:pitch-semitones pitch))))))))))))
 
 %% In a part's view, every other staff is drawn at 3/5 size (or left out).
 rnFocus =
@@ -69,6 +75,10 @@ rnFocus =
     \Staff
     \consists \rnNoteTiming
     \consists \rnFocus
+  }
+  \context {
+    \TabStaff
+    \consists \rnNoteTiming
   }
 }
 

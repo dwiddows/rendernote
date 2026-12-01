@@ -30,7 +30,7 @@
   main { max-width: 1100px; margin: 0 auto; padding: .5rem; }
   .view svg { display: block; width: 100%; height: auto; background: white; }
   .rn-note { cursor: pointer; }
-  .rn-note.on path, .rn-note.on { fill: var(--on); }
+  .rn-note.on path, .rn-note.on text, .rn-note.on { fill: var(--on); }   /* note heads, and tab numbers */
   /* Ribbons: each part's pitches as a coloured ribbon above the score on one line, sliding along together */
   body.moving header { position: static; }          /* the controls push the moving view down, never cover it */
   body.moving main { max-width: none; padding: .5rem 0; }

@@ -29,7 +29,7 @@
 %% Every note head in the SVG carries its part, when it starts and ends (in
 %% quarter notes from the start of the piece), and its pitch, so the page can
 %% play from any note and light up the notes that are sounding.
-%% Tab numbers carry their timing and pitch but no part: a tab staff shows the
+%% Tab numbers carry their timing, pitch and string but no part: a tab staff shows the
 %% notes of the staff beside it, so it isn't a part of its own.
 #(define (rn-tab? context) (eq? (ly:context-name context) 'TabStaff))
 rnNoteTiming =
@@ -46,7 +46,11 @@ rnNoteTiming =
           (append
            (list (cons 'class "rn-note"))
            (if (rn-tab? context)
-               '()
+               ;; the string it's played on, 1 the highest, counting down the tab's lines
+               (let ((strings (length (ly:context-property context 'stringTunings '())))
+                     (pos (ly:grob-property grob 'staff-position 0)))
+                 (list (cons 'data-string (number->string (inexact->exact (+ 1 (/ (- strings 1 pos) 2)))))
+                       (cons 'data-strings (number->string strings))))
                (list (cons 'data-part (rn-part-name context))
                      (cons 'data-order (number->string (rn-part-order (rn-part-name context))))))
            (list (cons 'data-start (number->string (exact->inexact (* 4 start))))

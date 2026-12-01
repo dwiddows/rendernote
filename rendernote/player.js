@@ -272,6 +272,7 @@ function showView(name) {
 // in the score sits straight under its stretch of line.
 // Colours run with frequency like light: the highest part blue, then green and yellow, the lowest red.
 // Parts the score names as grey (drones, ostinatos) run from grey, the lowest, to white, the highest.
+// With tab, the notes are coloured by string the same way, the highest string blue.
 const canvas = $("lines");
 const allKeys = tracks.flatMap(t => t.notes.map(n => n[2]));
 const lowKey = Math.min(...allKeys) - 2, highKey = Math.max(...allKeys) + 2;
@@ -282,9 +283,16 @@ const spread = (list, top, bottom, into) => list.forEach((i, rank) => into[i] = 
 const hue = {}, grey = {};
 spread(byHeight.filter(i => !isGrey(i)), 215, 0, hue);
 spread(byHeight.filter(isGrey), 92, 58, grey);
+// With tab, each note takes the colour of the string it's played on instead:
+// the highest string blue, down to the lowest red.
+const onString = new Map();             // "start pitch" -> hue
+for (const v of Object.values(views)) for (const { el } of v.notes) {
+  const { string, strings, start, pitch } = el.dataset;
+  if (string) onString.set(`${+start} ${pitch}`, strings > 1 ? 215 * (strings - string) / (strings - 1) : 215);
+}
 // a part's colour: hsla for a coloured part, or its grey, lighter while sounding, darker once past
-const colour = (i, shade, alpha) => i in grey ? `hsla(0, 0%, ${Math.min(100, grey[i] + (shade - 52) * 0.6)}%, ${alpha})`
-                                              : `hsla(${hue[i]}, 85%, ${shade}%, ${alpha})`;
+const colour = (i, shade, alpha, h = hue[i]) => i in grey ? `hsla(0, 0%, ${Math.min(100, grey[i] + (shade - 52) * 0.6)}%, ${alpha})`
+                                                          : `hsla(${h}, 85%, ${shade}%, ${alpha})`;
 let cursor = 0;          // the beat at the playhead when nothing is playing
 // The key's home note (the tonic), for a guide line at each octave of it.
 const [sharps, minor] = D.midi.key || [0, 0];
@@ -375,7 +383,8 @@ function drawLines(beat) {
       if (x(s) > w + 10) break;
       const past = e <= beat, on = s <= beat && beat < e;
       const light = on ? 64 : past ? 38 : 52, alpha = mine ? (past ? 0.55 : 1) : 0.28;
-      g.strokeStyle = colour(i, light, alpha);
+      const h = onString.get(`${s} ${key}`) ?? hue[i];
+      g.strokeStyle = colour(i, light, alpha, h);
       g.lineCap = "round";
       // a thin slide from the note before, when one follows straight on from the other
       if (prev && s - prev[1] < 0.01 && prev[2] !== key) {
@@ -383,7 +392,7 @@ function drawLines(beat) {
         g.beginPath(); g.moveTo(x(s) - 3, y(prev[2])); g.lineTo(x(s) + 3, y(key)); g.stroke();
       }
       g.lineWidth = width;
-      g.shadowColor = on ? colour(i, 60, 1) : "transparent";
+      g.shadowColor = on ? colour(i, 60, 1, h) : "transparent";
       g.shadowBlur = on ? 16 : 0;
       const a = x(s) + width / 2, z = Math.max(a, x(e) - width / 2 - 2);
       g.beginPath(); g.moveTo(a, y(key)); g.lineTo(z, y(key)); g.stroke();

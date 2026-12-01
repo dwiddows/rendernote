@@ -51,6 +51,7 @@ Loose copies of the PDFs and `.mid` files (`Scarborough-Fair-Part-1.pdf` and so 
   The page shows the A4 or phone engraving, whichever fits the screen.
 - Ribbons, a view for following a part by ear and eye: the score on one line, spaced in proportion to each note's length (so it moves at a steady speed and rests take their real time), slides past a fixed playhead, and above it each part is a coloured ribbon of its pitches, at the same scale as the score, so each stretch of colour sits over its notes.
   Colours run with pitch like light (highest blue, lowest red), faint guide lines mark each octave of the key's home note, and on a part's tab that part's ribbon is bold.
+  With tab, each note takes the colour of the string it's played on, the highest string blue and the lowest red.
   A score can open in Ribbons by default with one line, `rendernoteRibbons = ##t`.
   Parts that keep a pattern going underneath, such as drones and ostinatos, can be drawn in grey to white instead (lowest grey, highest white), so the colours stay with the tune: the score names them in one line, `rendernoteGrey = "Pes I, Pes II"`.
 - Words in more than one language: the score tags each language's lyrics (`\tag #'de`) and names its languages in one line, `rendernoteLanguages = "en:English de:Deutsch"`.
